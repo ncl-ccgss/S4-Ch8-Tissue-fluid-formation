@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HKDSE 生物科：組織液的形成模擬器 v2 | Formation of Tissue Fluid Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f0f4f8;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-6 text-gray-800">
+
+    <header class="max-w-7xl mx-auto mb-6 bg-white rounded-xl shadow-md p-6 border-l-8 border-blue-600">
+        <h1 class="text-2xl md:text-3xl font-bold text-blue-900">
+            HKDSE 課題八：人類的轉運系統 — 組織液的形成模擬器 (修訂版)
+        </h1>
+        <p class="text-sm md:text-base text-gray-600 mt-1 font-medium">
+            Topic 8: Transport in Humans — Formation of Tissue Fluid Interactive Simulator
+        </p>
+        
+        <div class="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <h2 class="font-bold text-blue-800 text-base md:text-lg mb-1">💡 核心生物學邏輯 (Core Biological Logic)：</h2>
+            <p class="text-sm md:text-base text-blue-950 leading-relaxed">
+                心輸出量增加 <span class="font-bold text-red-600">→</span> 動脈端血壓/流體靜壓上升 <span class="font-bold text-red-600">→</span> 超濾作用增強（水及小分子逼出血管）<span class="font-bold text-red-600">→</span> 於靜脈端透過滲透與擴散將水及物質重吸收返回血管。
+            </p>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <section class="lg:col-span-1 flex flex-col gap-6">
+            
+            <div class="bg-white rounded-xl shadow-md p-6 border border-gray-200">
+                <h3 class="text-lg font-bold text-gray-900 border-b pb-2 mb-4 flex items-center gap-2">
+                    🔧 控制面板 <span class="text-sm font-normal text-gray-500">(Control Panel)</span>
+                </h3>
+                
+                <div class="grid grid-cols-2 gap-2 mb-6">
+                    <button id="btn-rest" class="bg-green-100 hover:bg-green-200 text-green-800 font-semibold py-2 px-3 rounded-lg text-sm transition shadow-sm">
+                        🛌 靜止狀態 (Resting)
+                    </button>
+                    <button id="btn-exercise" class="bg-red-100 hover:bg-red-200 text-red-800 font-semibold py-2 px-3 rounded-lg text-sm transition shadow-sm">
+                        🏃 劇烈運動 (Exercise)
+                    </button>
+                </div>
+
+                <div class="mb-5">
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="slider-hr" class="font-bold text-gray-700 text-sm">
+                            心率 (Heart Rate, HR):
+                        </label>
+                        <span id="val-hr" class="font-mono bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-sm font-bold">75 bpm</span>
+                    </div>
+                    <input type="range" id="slider-hr" min="40" max="200" value="75" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                </div>
+
+                <div class="mb-4">
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="slider-sv" class="font-bold text-gray-700 text-sm">
+                            心搏量 (Stroke Volume, SV):
+                        </label>
+                        <span id="val-sv" class="font-mono bg-purple-100 text-purple-800 px-2 py-0.5 rounded text-sm font-bold">70 ml</span>
+                    </div>
+                    <input type="range" id="slider-sv" min="0" max="150" value="70" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-purple-600">
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md p-6 border border-gray-200 flex-1 flex flex-col">
+                <h3 class="text-lg font-bold text-gray-900 border-b pb-2 mb-3">
+                    ❤️ 第一部分：心動週期的調節 <span class="text-sm font-normal text-gray-500">(Regulation of Cardiac Cycle)</span>
+                </h3>
+                
+                <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-lg p-4 mb-4 text-center shadow-inner">
+                    <div class="text-xs text-gray-400 font-mono uppercase tracking-wider mb-1">心輸出量 (Cardiac Output)</div>
+                    <div class="text-xs md:text-sm font-bold border-b border-slate-700 pb-2 mb-2">
+                        CO = HR × SV
+                    </div>
+                    <div class="text-2xl font-extrabold text-yellow-400 font-mono" id="val-co">
+                        5.25 <span class="text-lg text-white font-normal">L/min</span>
+                    </div>
+                </div>
+
+                <div class="relative bg-slate-50 border rounded-lg flex-1 min-h-[300px] flex items-center justify-center overflow-hidden">
+                    <canvas id="canvas-heart"></canvas>
+                    <div id="heart-phase" class="absolute top-3 right-3 bg-red-600 text-white font-bold px-3 py-1 rounded shadow text-xs tracking-wide">
+                        收縮期 (Systole)
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="lg:col-span-2 bg-white rounded-xl shadow-md p-6 border border-gray-200 flex flex-col">
+            <h3 class="text-lg font-bold text-gray-900 border-b pb-2 mb-2">
+                🔬 第二部分：組織液的形成與物質交換 <span class="text-sm font-normal text-gray-500">(Formation & Exchange)</span>
+            </h3>
+
+            <div class="relative bg-slate-900 rounded-xl overflow-hidden border border-slate-950 shadow-inner flex-1 min-h-[420px]">
+                <canvas id="canvas-vessels"></canvas>
+            </div>
+
+            <div class="mt-4 bg-gray-50 border rounded-lg p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs md:text-sm">
+                <div class="flex items-center gap-2">
+                    <span class="w-4 h-4 rounded-full bg-red-500 border border-red-700 block shadow-sm"></span>
+                    <div>
+                        <span class="font-bold block">紅血球 (Red Blood Cells)</span>
+                        <span class="text-xs text-gray-500">必定留在血管內流動</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-blue-400 block shadow-sm"></span>
+                    <div>
+                        <span class="font-bold block">水分子 (Water Molecules)</span>
+                        <span class="text-xs text-gray-500">形成組織液，最後返回靜脈</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-green-400 block shadow-sm"></span>
+                    <div>
+                        <span class="font-bold block">細小分子 (Small Solutes)</span>
+                        <span class="text-xs text-gray-500">葡萄糖/氨基酸，最後返回靜脈</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="max-w-7xl mx-auto mt-6 text-center text-xs text-gray-400 pb-6 border-t pt-4">
+        <p>參考資料出處：香港中學文憑考試（HKDSE）生物科課程及評估指引 — 課題八：人類的轉運系統（組織液的形成與重吸收）</p>
+        <p class="mt-1">&copy; 2026 生物科自主學習與概念可視化工作坊. Designed for HKDSE Biology Students.</p>
+    </footer>
+
+    <script>
+        // --- 全局狀態 ---
+        const state = {
+            hr: 75,
+            sv: 70,
+            co: 5.25,
+            cardiacCycleProgress: 0,
+            isSystole: false,
+            lastTime: 0
+        };
+
+        // --- DOM 元素 ---
+        const sliderHr = document.getElementById('slider-hr');
+        const sliderSv = document.getElementById('slider-sv');
+        const valHr = document.getElementById('val-hr');
+        const valSv = document.getElementById('val-sv');
+        const valCo = document.getElementById('val-co');
+        const heartPhaseLabel = document.getElementById('heart-phase');
+        const btnRest = document.getElementById('btn-rest');
+        const btnExercise = document.getElementById('btn-exercise');
+
+        const canvasHeart = document.getElementById('canvas-heart');
+        const ctxHeart = canvasHeart.getContext('2d');
+
+        const canvasVessels = document.getElementById('canvas-vessels');
+        const ctxVessels = canvasVessels.getContext('2d');
+
+        // --- 粒子系統 ---
+        const particles = [];
+        const MAX_PARTICLES = 280;
+
+        // --- 響應式高解像度 Canvas 配置 (支援 iPhone, iPad, 電腦) ---
+        function resizeCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+            
+            // 心臟 Canvas
+            const hRect = canvasHeart.parentElement.getBoundingClientRect();
+            canvasHeart.width = hRect.width * dpr;
+            canvasHeart.height = hRect.height * dpr;
+            ctxHeart.resetTransform();
+            ctxHeart.scale(dpr, dpr);
+
+            // 血管 Canvas
+            const vRect = canvasVessels.parentElement.getBoundingClientRect();
+            canvasVessels.width = vRect.width * dpr;
+            canvasVessels.height = vRect.height * dpr;
+            ctxVessels.resetTransform();
+            ctxVessels.scale(dpr, dpr);
+        }
+
+        // --- 初始化粒子 ---
+        function createParticle(type, startX = 0, isOutside = false) {
+            const vWidth = canvasVessels.width / (window.devicePixelRatio || 1);
+            const vHeight = canvasVessels.height / (window.devicePixelRatio || 1);
+            const midY = vHeight / 2;
+
+            let p = {
+                type: type, // 'rbc', 'water', 'solute'
+                x: startX,
+                y: midY + (Math.random() * 20 - 10),
+                size: type === 'rbc' ? 8 : (type === 'water' ? 2.5 : 2.2),
+                color: type === 'rbc' ? '#ef4444' : (type === 'water' ? '#38bdf8' : '#4ade80'),
+                state: isOutside ? 'tissue' : 'artery', // artery, capillary, tissue, vein
+                capillaryIndex: Math.floor(Math.random() * 4),
+                angle: Math.random() * Math.PI * 2,
+                speedModifier: 0.7 + Math.random() * 0.6
+            };
+
+            if (isOutside) {
+                p.x = vWidth * 0.3 + Math.random() * (vWidth * 0.3);
+                p.y = Math.random() * (vHeight - 40) + 20;
+                while (Math.abs(p.y - midY) < 30) {
+                    p.y = Math.random() * (vHeight - 40) + 20;
+                }
+            }
+            return p;
+        }
+
+        function initParticles() {
+            const vWidth = 600; 
+            // 預先填滿血管內與血管外的粒子，確保一開啟便有持續流動效果
+            for (let i = 0; i < 150; i++) {
+                let t = Math.random() < 0.3 ? 'rbc' : (Math.random() < 0.5 ? 'water' : 'solute');
+                particles.push(createParticle(t, Math.random() * vWidth, false));
+            }
+            for (let i = 0; i < 80; i++) {
+                let t = Math.random() < 0.5 ? 'water' : 'solute';
+                particles.push(createParticle(t, 0, true));
+            }
+        }
+
+        // --- 數據更新 ---
+        function updateCalculations() {
+            state.co = (state.hr * state.sv) / 1000;
+            valHr.textContent = `${state.hr} bpm`;
+            valSv.textContent = `${state.sv} ml`;
+            valCo.innerHTML = `${state.co.toFixed(2)} <span class="text-sm font-normal text-white">L/min</span>`;
+        }
+
+        // --- 事件監聽 ---
+        sliderHr.addEventListener('input', (e) => { state.hr = parseInt(e.target.value); updateCalculations(); });
+        sliderSv.addEventListener('input', (e) => { state.sv = parseInt(e.target.value); updateCalculations(); });
+        
+        btnRest.addEventListener('click', () => {
+            state.hr = 60; state.sv = 70;
+            sliderHr.value = 60; sliderSv.value = 70;
+            updateCalculations();
+        });
+        btnExercise.addEventListener('click', () => {
+            state.hr = 150; state.sv = 110;
+            sliderHr.value = 150; sliderSv.value = 110;
+            updateCalculations();
+        });
+
+        window.addEventListener('resize', resizeCanvases);
+
+        // --- 核心繪圖：第一部分 心臟模型（修訂心室壁厚度與防重疊標籤） ---
+        function drawHeart() {
+            const w = canvasHeart.width / (window.devicePixelRatio || 1);
+            const h = canvasHeart.height / (window.devicePixelRatio || 1);
+            ctxHeart.clearRect(0, 0, w, h);
+
+            const cx = w / 2;
+            const cy = h / 2 - 10;
+            const baseScale = 1.1;
+
+            let pulse = 1.0;
+            if (state.sv > 0) {
+                pulse = state.isSystole 
+                    ? 1.0 - 0.15 * Math.sin((state.cardiacCycleProgress / 0.4) * Math.PI)
+                    : 1.0 + 0.06 * Math.sin(((state.cardiacCycleProgress - 0.4) / 0.6) * Math.PI);
+            }
+
+            ctxHeart.save();
+            ctxHeart.translate(cx, cy);
+            ctxHeart.scale(baseScale * pulse, baseScale * pulse);
+
+            // 1. 繪製外部不對稱的心肌壁（左心室壁明顯較厚）
+            ctxHeart.beginPath();
+            ctxHeart.moveTo(0, -60);
+            // 右側心肌外壁（解剖學左側 Left Ventricle - 下方加厚）
+            ctxHeart.bezierCurveTo(70, -115, 125, -45, 15, 80); 
+            // 左側心肌外壁（解剖學右側 Right Ventricle - 下方較薄）
+            ctxHeart.bezierCurveTo(-90, -15, -60, -115, 0, -60);
+            ctxHeart.fillStyle = '#dc2626';
+            ctxHeart.fill();
+            ctxHeart.lineWidth = 3;
+            ctxHeart.strokeStyle = '#991b1b';
+            ctxHeart.stroke();
+
+            // 2. 繪製對稱的心腔內部空間（呈現下方心肌厚度不一的視覺對比）
+            ctxHeart.fillStyle = '#1e293b';
+            // 右心房與右心室腔 (解剖學右側 - 畫面左側)
+            ctxHeart.beginPath();
+            ctxHeart.moveTo(-8, -40);
+            ctxHeart.bezierCurveTo(-45, -70, -55, -20, -15, 45);
+            ctxHeart.lineTo(-8, -40);
+            ctxHeart.fill();
+
+            // 左心房與左心室腔 (解剖學左側 - 畫面右側)
+            ctxHeart.beginPath();
+            ctxHeart.moveTo(8, -40);
+            ctxHeart.bezierCurveTo(45, -70, 45, -20, 10, 35); // 底部內縮，保留厚厚的左心室壁
+            ctxHeart.lineTo(8, -40);
+            ctxHeart.fill();
+
+            // 心中隔
+            ctxHeart.beginPath();
+            ctxHeart.rect(-4, -45, 8, 85);
+            ctxHeart.fillStyle = '#991b1b';
+            ctxHeart.fill();
+
+            // 瓣膜
+            ctxHeart.strokeStyle = '#ffffff';
+            ctxHeart.lineWidth = 2.5;
+            ctxHeart.beginPath();
+            if (state.isSystole) {
+                ctxHeart.moveTo(-30, -20); ctxHeart.lineTo(-5, -20);
+                ctxHeart.moveTo(5, -20); ctxHeart.lineTo(30, -20);
+            } else {
+                ctxHeart.moveTo(-30, -20); ctxHeart.lineTo(-18, -2);
+                ctxHeart.moveTo(30, -20); ctxHeart.lineTo(18, -2);
+            }
+            ctxHeart.stroke();
+            ctxHeart.restore();
+
+            // 3. 4個心腔的文字標籤（完全移至心臟外側旁邊，防止重疊）
+            ctxHeart.font = "bold 12px Noto Sans TC";
+            ctxHeart.textAlign = "center";
+
+            // 右側腔體 (畫面左邊)
+            ctxHeart.fillStyle = "#2563eb";
+            ctxHeart.fillText("右心房 (RA) ──", cx - 85, cy - 40);
+            ctxHeart.fillText("右心室 (RV) ──", cx - 85, cy + 10);
+            
+            // 左側腔體 (畫面右邊)
+            ctxHeart.fillStyle = "#e11d48";
+            ctxHeart.fillText("── 左心房 (LA)", cx + 85, cy - 40);
+            ctxHeart.fillText("── 左心室 (LV)", cx + 85, cy + 10);
+
+            // 結構特徵標示
+            ctxHeart.font = "11px Noto Sans TC";
+            ctxHeart.fillStyle = "#64748b";
+            ctxHeart.fillText("👈 壁較薄 (Thin wall)", cx - 80, cy + 90);
+            ctxHeart.fillStyle = "#b91c1c";
+            ctxHeart.fillText("👉 壁較厚 (Thick wall)", cx + 80, cy + 90);
+        }
+
+        // --- 核心繪圖：第二部分 物質交換（修訂不變箭嘴與完美組織液返回循環） ---
+        function drawVesselsAndExchange(dt) {
+            const w = canvasVessels.width / (window.devicePixelRatio || 1);
+            const h = canvasVessels.height / (window.devicePixelRatio || 1);
+            ctxVessels.clearRect(0, 0, w, h);
+
+            const midY = h / 2;
+            const artEnd = w * 0.25;
+            const venStart = w * 0.75;
+
+            // 1. 繪製組織細胞
+            ctxVessels.fillStyle = '#fae8ff';
+            ctxVessels.strokeStyle = '#cbd5e1';
+            ctxVessels.lineWidth = 1;
+            const rows = 5, cols = 10;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    let cx = (w / cols) * (c + 0.5);
+                    let cy = (h / rows) * (r + 0.5);
+                    if (cx > artEnd - 10 && cx < venStart + 10 && Math.abs(cy - midY) > 35) {
+                        ctxVessels.beginPath();
+                        ctxVessels.arc(cx, cy, 16, 0, Math.PI * 2);
+                        ctxVessels.fill();
+                        ctxVessels.stroke();
+                    }
+                }
+            }
+
+            const getCapillaryY = (index, x) => {
+                let progress = (x - artEnd) / (venStart - artEnd);
+                let maxDeflect = 100;
+                let factor = index === 0 ? -maxDeflect : (index === 1 ? -maxDeflect * 0.35 : (index === 2 ? maxDeflect * 0.35 : maxDeflect));
+                return midY + factor * Math.sin(progress * Math.PI);
+            };
+
+            // 2. 繪製主要血管外框
+            // 微血管網
+            ctxVessels.lineWidth = 8;
+            ctxVessels.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+            for (let i = 0; i < 4; i++) {
+                ctxVessels.beginPath();
+                ctxVessels.moveTo(artEnd, midY);
+                for (let x = artEnd; x <= venStart; x += 10) { ctxVessels.lineTo(x, getCapillaryY(i, x)); }
+                ctxVessels.stroke();
+            }
+            // 動脈端
+            ctxVessels.lineWidth = 32; ctxVessels.strokeStyle = '#ef4444';
+            ctxVessels.beginPath(); ctxVessels.moveTo(0, midY); ctxVessels.lineTo(artEnd, midY); ctxVessels.stroke();
+            // 靜脈端
+            ctxVessels.lineWidth = 32; ctxVessels.strokeStyle = '#3b82f6';
+            ctxVessels.beginPath(); ctxVessels.moveTo(venStart, midY); ctxVessels.lineTo(w, midY); ctxVessels.stroke();
+
+            // 3. 修訂項目：固定數量的指標箭嘴（不隨心輸出量改變，不重疊）
+            ctxVessels.lineWidth = 2.5;
+            // 動脈端箭嘴：從血管內指向血管外
+            ctxVessels.strokeStyle = '#ef4444';
+            const artArrowX = [artEnd - 60, artEnd - 20];
+            artArrowX.forEach(ax => {
+                // 向上外指
+                ctxVessels.beginPath(); ctxVessels.moveTo(ax, midY - 6); ctxVessels.lineTo(ax, midY - 26);
+                ctxVessels.lineTo(ax - 5, midY - 21); ctxVessels.moveTo(ax, midY - 26); ctxVessels.lineTo(ax + 5, midY - 21);
+                ctxVessels.stroke();
+                // 向下外指
+                ctxVessels.beginPath(); ctxVessels.moveTo(ax, midY + 6); ctxVessels.lineTo(ax, midY + 26);
+                ctxVessels.lineTo(ax - 5, midY + 21); ctxVessels.moveTo(ax, midY + 26); ctxVessels.lineTo(ax + 5, midY + 21);
+                ctxVessels.stroke();
+            });
+
+            // 靜脈端箭嘴：從血管外指向血管內
+            ctxVessels.strokeStyle = '#3b82f6';
+            const venArrowX = [venStart + 20, venStart + 60];
+            venArrowX.forEach(vx => {
+                // 從上向內指
+                ctxVessels.beginPath(); ctxVessels.moveTo(vx, midY - 26); ctxVessels.lineTo(vx, midY - 8);
+                ctxVessels.lineTo(vx - 5, midY - 13); ctxVessels.moveTo(vx, midY - 8); ctxVessels.lineTo(vx + 5, midY - 13);
+                ctxVessels.stroke();
+                // 從下向內指
+                ctxVessels.beginPath(); ctxVessels.moveTo(vx, midY + 26); ctxVessels.lineTo(vx, midY + 8);
+                ctxVessels.lineTo(vx - 5, midY + 13); ctxVessels.moveTo(vx, midY + 8); ctxVessels.lineTo(vx + 5, midY + 13);
+                ctxVessels.stroke();
+            });
+
+            // 4. 物質粒子更新與強制返回機制
+            const baseArterySpeed = (state.co / 5.25) * 110;
+
+            // 補充新粒子以維持物質持續出現
+            if (particles.length < MAX_PARTICLES) {
+                let t = Math.random() < 0.28 ? 'rbc' : (Math.random() < 0.5 ? 'water' : 'solute');
+                particles.push(createParticle(t, 0, false));
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+
+                // 紅血球限制：必定留在血管內
+                if (p.type === 'rbc') {
+                    if (p.state === 'tissue') p.state = 'capillary';
+                    if (p.y < midY - 12 && p.x < artEnd) p.y = midY - 5;
+                    if (p.y > midY + 12 && p.x < artEnd) p.y = midY + 5;
+                }
+
+                // 狀態機路徑
+                if (p.state === 'artery') {
+                    p.x += baseArterySpeed * p.speedModifier * dt;
+                    p.y = p.y * 0.9 + midY * 0.1;
+                    if (p.x >= artEnd) p.state = 'capillary';
+                } 
+                else if (p.state === 'capillary') {
+                    // 微血管內減慢流速
+                    let capSpeed = baseArterySpeed * 0.25;
+                    p.x += capSpeed * p.speedModifier * dt;
+                    
+                    let targetY = getCapillaryY(p.capillaryIndex, p.x);
+                    p.y = p.y * 0.8 + targetY * 0.2;
+
+                    // 動脈端超濾作用 (逼出血管外)
+                    if (p.type !== 'rbc' && p.x < artEnd + (venStart - artEnd) * 0.35) {
+                        if (Math.random() < 0.012 * (state.co / 5.25)) {
+                            p.state = 'tissue';
+                        }
+                    }
+                    if (p.x >= venStart) p.state = 'vein';
+                } 
+                else if (p.state === 'tissue') {
+                    // 血管外的組織液流動（向右飄動，並在後半段強制被拉向靜脈端血管）
+                    if (p.x < venStart - 40) {
+                        // 前半段：向右下/右上擴散慢速移動
+                        p.x += (baseArterySpeed * 0.12 + 10) * dt;
+                        p.y += 15 * Math.sin(p.angle) * dt;
+                        p.angle += (Math.random() - 0.5) * 0.3;
+                    } else {
+                        // 修訂項目：強制的重吸收引力，引導水和小分子在後半段150%返回靜脈端之內
+                        let dx = venStart + 10 - p.x;
+                        let dy = midY - p.y;
+                        p.x += (dx * 1.8) * dt + 10 * dt;
+                        p.y += (dy * 1.8) * dt;
+
+                        if (Math.abs(dx) < 15 && Math.abs(dy) < 15) {
+                            p.state = 'vein';
+                            p.x = venStart + 5;
+                        }
+                    }
+
+                    // 邊界防溢出
+                    if (p.y < 12) p.y = 12;
+                    if (p.y > h - 12) p.y = h - 12;
+                } 
+                else if (p.state === 'vein') {
+                    // 靜脈端：流速慢、集中在血管中央流道前進
+                    p.x += 25 * p.speedModifier * dt;
+                    p.y = p.y * 0.88 + midY * 0.12;
+                }
+
+                // 超出右邊界後，重置到最左邊，實現物質百分百守恆持續出現
+                if (p.x > w + 10) {
+                    particles[i] = createParticle(p.type, 0, false);
+                    continue;
+                }
+
+                // 渲染粒子
+                ctxVessels.beginPath();
+                ctxVessels.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctxVessels.fillStyle = p.color;
+                ctxVessels.fill();
+                if (p.type === 'rbc') {
+                    ctxVessels.strokeStyle = '#991b1b'; ctxVessels.lineWidth = 1; ctxVessels.stroke();
+                }
+            }
+
+            // 5. 靜態雙語文字標籤（確保不會與箭嘴重疊）
+            ctxVessels.fillStyle = '#ffffff';
+            ctxVessels.font = 'bold 11px Noto Sans TC';
+            ctxVessels.textAlign = 'center';
+            ctxVessels.fillText('動脈端 (Arterial End)', artEnd - 75, midY - 40);
+            ctxVessels.fillText('微血管網 (Capillary Network)', w / 2, 20);
+            ctxVessels.fillText('靜脈端 (Venous End)', venStart + 75, midY - 40);
+        }
+
+        // --- 主循環動畫 ---
+        function animate(timestamp) {
+            if (!state.lastTime) state.lastTime = timestamp;
+            let dt = (timestamp - state.lastTime) / 1000;
+            if (dt > 0.1) dt = 0.1; // 防止背景標籤切換造成的突跳
+            state.lastTime = timestamp;
+
+            let cycleDuration = 60 / state.hr;
+            state.cardiacCycleProgress += dt / cycleDuration;
+            if (state.cardiacCycleProgress > 1) state.cardiacCycleProgress -= 1;
+
+            state.isSystole = state.cardiacCycleProgress < 0.4;
+            if (state.isSystole) {
+                heartPhaseLabel.textContent = "收縮期 (Systole)";
+                heartPhaseLabel.className = "absolute top-3 right-3 bg-red-600 text-white font-bold px-3 py-1 rounded shadow text-xs tracking-wide";
+            } else {
+                heartPhaseLabel.textContent = "舒張期 (Diastole)";
+                heartPhaseLabel.className = "absolute top-3 right-3 bg-blue-600 text-white font-bold px-3 py-1 rounded shadow text-xs tracking-wide";
+            }
+
+            drawHeart();
+            drawVesselsAndExchange(dt);
+
+            requestAnimationFrame(animate);
+        }
+
+        // --- 初始化啟動 ---
+        window.onload = () => {
+            resizeCanvases();
+            updateCalculations();
+            initParticles();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
